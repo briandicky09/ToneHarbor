@@ -35,9 +35,9 @@ final songLibraryProvider = FutureProvider<List<SongModel>>((ref) async {
       return songs;
     }
     final excluded = customLib.excludedFiles.map(normalizePath).toSet();
-    return songs
-        .where((s) => !excluded.contains(normalizePath(s.data)))
-        .map((s) {
+    return songs.where((s) => !excluded.contains(normalizePath(s.data))).map((
+      s,
+    ) {
       final customTitle = customLib.customTitles[normalizePath(s.data)];
       if (customTitle != null && customTitle.isNotEmpty) {
         return SongModel(
@@ -60,7 +60,9 @@ final songLibraryProvider = FutureProvider<List<SongModel>>((ref) async {
 
 /// Desktop: scan user's Music folder and custom additions
 Future<List<SongModel>> _scanDesktopMusicLibrary(
-    CustomLibrary customLib, MetadataScan scan) async {
+  CustomLibrary customLib,
+  MetadataScan scan,
+) async {
   // Isar tag cache - lets us skip reading tags for unchanged files.
   final isar = await IsarService.instance;
   final allCachedSongs = await isar.cachedSongs.where().findAll();
@@ -165,19 +167,22 @@ Future<List<SongModel>> _scanDesktopMusicLibrary(
       forceRefresh: refreshCacheForAlbumTags,
     );
     final title = customLib.customTitles[normalizePath(candidate.file.path)];
-    songs.add(title == null || title.isEmpty
-        ? song
-        : SongModel(
-            id: song.id,
-            title: title,
-            artist: song.artist,
-            album: song.album,
-            data: song.data,
-            duration: song.duration,
-            dateAdded: song.dateAdded,
-            albumId: song.albumId,
-            artworkPath: song.artworkPath,
-            isFavorite: song.isFavorite));
+    songs.add(
+      title == null || title.isEmpty
+          ? song
+          : SongModel(
+              id: song.id,
+              title: title,
+              artist: song.artist,
+              album: song.album,
+              data: song.data,
+              duration: song.duration,
+              dateAdded: song.dateAdded,
+              albumId: song.albumId,
+              artworkPath: song.artworkPath,
+              isFavorite: song.isFavorite,
+            ),
+    );
   }
 
   // Sort by date added (newest first)
@@ -218,8 +223,9 @@ Future<void> _collectAudioFiles(
 }) async {
   if (depth > 12) return;
   try {
-    final stream =
-        dir.list(recursive: false, followLinks: false).handleError((e) {
+    final stream = dir.list(recursive: false, followLinks: false).handleError((
+      e,
+    ) {
       debugPrint('Skipping unreadable entity in ${dir.path}: $e');
     });
 
@@ -227,8 +233,14 @@ Future<void> _collectAudioFiles(
       if (scan.cancelled) return;
 
       if (entity is Directory) {
-        await _collectAudioFiles(entity, out, seen, excluded, scan,
-            depth: depth + 1);
+        await _collectAudioFiles(
+          entity,
+          out,
+          seen,
+          excluded,
+          scan,
+          depth: depth + 1,
+        );
       } else if (entity is File) {
         try {
           if (!isLibraryAudioFile(entity.path)) continue;
@@ -252,8 +264,7 @@ bool shouldReadMetadataForCandidate(
   CachedSong? cached,
   int lastModifiedMs, {
   bool forceRefresh = false,
-}) =>
-    forceRefresh || cached == null || cached.lastModifiedMs != lastModifiedMs;
+}) => forceRefresh || cached == null || cached.lastModifiedMs != lastModifiedMs;
 
 /// Builds a [SongModel] from a scanned file, reusing the Isar tag cache when
 /// the file has not been modified since the previous scan.
@@ -330,15 +341,17 @@ SongModel buildSongFromScannedFile({
     }
   }
 
-  newOrUpdatedCache.add(CachedSong()
-    ..id = cached?.id ?? Isar.autoIncrement
-    ..path = path
-    ..title = title
-    ..artist = artist
-    ..album = albumTag
-    ..durationMs = durationMs
-    ..dateAddedSeconds = dateAdded
-    ..lastModifiedMs = lastModifiedMs);
+  newOrUpdatedCache.add(
+    CachedSong()
+      ..id = cached?.id ?? Isar.autoIncrement
+      ..path = path
+      ..title = title
+      ..artist = artist
+      ..album = albumTag
+      ..durationMs = durationMs
+      ..dateAddedSeconds = dateAdded
+      ..lastModifiedMs = lastModifiedMs,
+  );
 
   return SongModel(
     id: stablePathId(path),
@@ -373,7 +386,7 @@ Future<void> scanMediaStoreForNewFiles() async {
     '.aac',
     '.ogg',
     '.opus',
-    '.wma'
+    '.wma',
   };
   final query = aq.OnAudioQuery();
   for (final dir in dirs) {
@@ -382,9 +395,10 @@ Future<void> scanMediaStoreForNewFiles() async {
       if (await d.exists()) {
         await query.scanMedia(dir);
         try {
-          await for (final entity in d
-              .list(recursive: false, followLinks: false)
-              .handleError((_) {})) {
+          await for (final entity
+              in d
+                  .list(recursive: false, followLinks: false)
+                  .handleError((_) {})) {
             if (entity is File) {
               final ext = p.extension(entity.path).toLowerCase();
               if (audioExtensions.contains(ext)) {
@@ -392,9 +406,10 @@ Future<void> scanMediaStoreForNewFiles() async {
               }
             } else if (entity is Directory) {
               await query.scanMedia(entity.path);
-              await for (final subEntity in entity
-                  .list(recursive: false, followLinks: false)
-                  .handleError((_) {})) {
+              await for (final subEntity
+                  in entity
+                      .list(recursive: false, followLinks: false)
+                      .handleError((_) {})) {
                 if (subEntity is File) {
                   final ext = p.extension(subEntity.path).toLowerCase();
                   if (audioExtensions.contains(ext)) {
@@ -415,7 +430,8 @@ Future<void> scanMediaStoreForNewFiles() async {
 /// Finds audio files on the device that match any of the given excluded paths.
 /// Used during library refresh to ask the user if they want to restore them.
 Future<List<SongModel>> getExcludedSongsOnDevice(
-    Iterable<String> excludedPaths) async {
+  Iterable<String> excludedPaths,
+) async {
   final normalizedExcluded = excludedPaths.map(normalizePath).toSet();
   if (normalizedExcluded.isEmpty) return [];
 
@@ -448,16 +464,18 @@ Future<List<SongModel>> getExcludedSongsOnDevice(
               lowerAlbum == 'unknown') {
             album = 'Unknown Album';
           }
-          found.add(SongModel(
-            id: s.id,
-            title: s.title,
-            artist: artist,
-            album: album,
-            data: s.data,
-            duration: s.duration ?? 0,
-            dateAdded: s.dateAdded ?? 0,
-            albumId: s.albumId ?? 0,
-          ));
+          found.add(
+            SongModel(
+              id: s.id,
+              title: s.title,
+              artist: artist,
+              album: album,
+              data: s.data,
+              duration: s.duration ?? 0,
+              dateAdded: s.dateAdded ?? 0,
+              albumId: s.albumId ?? 0,
+            ),
+          );
           foundPaths.add(norm);
         }
       }
@@ -475,15 +493,17 @@ Future<List<SongModel>> getExcludedSongsOnDevice(
         final file = File(path);
         if (await file.exists()) {
           final title = p.basenameWithoutExtension(path);
-          found.add(SongModel(
-            id: stablePathId(path),
-            title: title,
-            artist: 'Unknown Artist',
-            album: 'Unknown Album',
-            data: path,
-            duration: 0,
-            dateAdded: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          ));
+          found.add(
+            SongModel(
+              id: stablePathId(path),
+              title: title,
+              artist: 'Unknown Artist',
+              album: 'Unknown Album',
+              data: path,
+              duration: 0,
+              dateAdded: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+            ),
+          );
           foundPaths.add(norm);
         }
       } catch (_) {}
@@ -584,8 +604,9 @@ class _MobileScannerImpl {
   static Future<int> androidSdkInt() async {
     if (_cachedSdkInt != null) return _cachedSdkInt!;
     try {
-      _cachedSdkInt = await const MethodChannel('com.musiconvert.mp3noads/lock')
-          .invokeMethod<int>('sdkInt');
+      _cachedSdkInt = await const MethodChannel(
+        'com.musiconvert.mp3noads/lock',
+      ).invokeMethod<int>('sdkInt');
     } catch (_) {}
     return _cachedSdkInt ?? 33;
   }
@@ -654,14 +675,41 @@ class _MobileScannerImpl {
 // ─────────────────────────────────────────────────────────────────────────────
 enum SortOption { dateAdded, title, artist, duration, fileType }
 
-final sortOptionProvider =
-    StateProvider<SortOption>((ref) => SortOption.dateAdded);
+final sortOptionProvider = StateProvider<SortOption>(
+  (ref) => SortOption.dateAdded,
+);
 
 // Search filter
 final songSearchQueryProvider = StateProvider<String>((ref) => '');
 
+/// Returns true when every whitespace-separated term in [queryTerms] matches
+/// the lower-cased [title], [artist], or [album] (word order independent).
+bool matchesSongSearchTerms(
+  String lowerTitle,
+  String lowerArtist,
+  List<String> queryTerms, {
+  String lowerAlbum = '',
+}) {
+  for (final term in queryTerms) {
+    if (!lowerTitle.contains(term) &&
+        !lowerArtist.contains(term) &&
+        !lowerAlbum.contains(term)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Splits a search query into lower-cased non-empty whitespace-separated terms.
+List<String> songSearchTerms(String query) => query
+    .trim()
+    .toLowerCase()
+    .split(RegExp(r'\s+'))
+    .where((term) => term.isNotEmpty)
+    .toList(growable: false);
+
 final filteredSongsProvider = Provider<AsyncValue<List<SongModel>>>((ref) {
-  final query = ref.watch(songSearchQueryProvider).toLowerCase();
+  final queryTerms = songSearchTerms(ref.watch(songSearchQueryProvider));
   final sortOption = ref.watch(sortOptionProvider);
   final songsAsync = ref.watch(songLibraryProvider);
 
@@ -676,9 +724,8 @@ final filteredSongsProvider = Provider<AsyncValue<List<SongModel>>>((ref) {
     for (final song in songs) {
       final title = song.title.toLowerCase();
       final artist = song.artist.toLowerCase();
-      if (query.isNotEmpty &&
-          !title.contains(query) &&
-          !artist.contains(query)) {
+      if (queryTerms.isNotEmpty &&
+          !matchesSongSearchTerms(title, artist, queryTerms)) {
         continue;
       }
       filtered.add(song);
